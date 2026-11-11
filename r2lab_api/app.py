@@ -21,7 +21,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    from .routers import auth, users, slices, resources, leases, stats, registrations
+    from .routers import auth, users, slices, resources, leases, stats, registrations, nodes
     app.include_router(auth.router)
     app.include_router(users.router)
     app.include_router(slices.router)
@@ -29,6 +29,7 @@ def create_app() -> FastAPI:
     app.include_router(leases.router)
     app.include_router(stats.router)
     app.include_router(registrations.router)
+    app.include_router(nodes.router)
 
     return app
 

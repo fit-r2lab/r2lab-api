@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, EmailStr, field_validator
 
@@ -120,6 +120,29 @@ class LeaseCreate(BaseModel):
 class LeaseUpdate(BaseModel):
     t_from: Optional[datetime] = None
     t_until: Optional[datetime] = None
+
+
+# ---------- Node availability ----------
+
+class NodeAvailabilityRead(BaseModel):
+    node_id: int
+    status: Literal["ok", "ko"]
+    reason: Optional[str] = None
+    since: Optional[datetime] = None
+    set_by: Optional[str] = None
+
+
+class NodeAvailabilitySet(BaseModel):
+    status: Literal["ok", "ko"]
+    reason: Optional[str] = None
+
+
+class NodeAvailabilityEventRead(BaseModel):
+    node_id: int
+    status: Literal["ok", "ko"]
+    reason: Optional[str] = None
+    at: datetime
+    set_by: Optional[str] = None
 
 
 # ---------- Stats ----------

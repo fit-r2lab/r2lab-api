@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     mail_from: str = "noreply@r2lab.inria.fr"
     admin_email: str = "fit-r2lab-dev@inria.fr"
     base_url: str = "https://r2lab.inria.fr"
+    # nodes are numbered 1..node_max (the slots of the testbed)
+    node_max: int = 37
 
     model_config = {"env_prefix": "R2LAB_", "env_file": ".env"}
 
