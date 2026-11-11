@@ -12,7 +12,7 @@ cd r2lab-api
 uv venv && uv sync
 cp deploy/.env.example .env    # edit as needed (set R2LAB_MAIL_MODE=console for dev)
 alembic upgrade head
-uvicorn r2lab_api.app:app --reload
+uvicorn r2lab_api.app:app --reload --port 9999
 ```
 
 API docs at http://localhost:8000/docs
