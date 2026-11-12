@@ -120,3 +120,22 @@ class TestLoginAudience:
         token = r.json()["access_token"]
         r = client.get("/users/me", headers=auth(token))
         assert r.status_code == 401
+
+
+class TestFormLogin:
+    """/auth/token: form-encoded login used by the /docs Authorize button."""
+
+    def test_form_login(self, client, db, regular_user):
+        r = client.post("/auth/token", data={
+            "username": regular_user.email,
+            "password": "password",
+        })
+        assert r.status_code == 200
+        assert _decode(r.json()["access_token"])["sub"] == regular_user.email
+
+    def test_form_login_bad_password(self, client, db, regular_user):
+        r = client.post("/auth/token", data={
+            "username": regular_user.email,
+            "password": "wrong",
+        })
+        assert r.status_code == 401

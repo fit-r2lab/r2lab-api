@@ -3,6 +3,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, EmailStr
 from sqlmodel import Session, select
 
@@ -25,6 +26,40 @@ class SetPasswordRequest(BaseModel):
 
 class ForgotPasswordRequest(BaseModel):
     email: EmailStr
+
+
+def _authenticate(db: Session, email: str, password: str,
+                  duration_minutes: int | None = None,
+                  audience: str | None = None) -> TokenResponse:
+    """Check credentials and mint a token (shared by /login and /token)."""
+    user = db.exec(select(User).where(User.email == email)).first()
+    if not user or not verify_password(password, user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid credentials",
+        )
+    if user.status != UserStatus.approved:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Account is {user.status.value}",
+        )
+    if (duration_minutes is not None
+            and duration_minutes > settings.jwt_expire_minutes):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"duration_minutes cannot exceed "
+                f"{settings.jwt_expire_minutes}"
+            ),
+        )
+    # transparently upgrade legacy MD5-crypt hashes to bcrypt
+    if needs_rehash(user.password_hash):
+        user.password_hash = hash_password(password)
+        db.add(user)
+        db.commit()
+    token = create_token(user.id, user.email, duration_minutes,
+                         audience)
+    return TokenResponse(access_token=token)
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -63,34 +98,19 @@ def login(body: LoginRequest, db: Session = Depends(get_db)):
     API's own endpoints; it's meant for third-party tools that want
     to reuse R2Lab login to hand out their own scoped tokens.
     """
-    user = db.exec(select(User).where(User.email == body.email)).first()
-    if not user or not verify_password(body.password, user.password_hash):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid credentials",
-        )
-    if user.status != UserStatus.approved:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Account is {user.status.value}",
-        )
-    if (body.duration_minutes is not None
-            and body.duration_minutes > settings.jwt_expire_minutes):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=(
-                f"duration_minutes cannot exceed "
-                f"{settings.jwt_expire_minutes}"
-            ),
-        )
-    # transparently upgrade legacy MD5-crypt hashes to bcrypt
-    if needs_rehash(user.password_hash):
-        user.password_hash = hash_password(body.password)
-        db.add(user)
-        db.commit()
-    token = create_token(user.id, user.email, body.duration_minutes,
-                         body.audience)
-    return TokenResponse(access_token=token)
+    return _authenticate(db, body.email, body.password,
+                        body.duration_minutes, body.audience)
+
+
+@router.post("/token", response_model=TokenResponse)
+def login_form(form: OAuth2PasswordRequestForm = Depends(),
+               db: Session = Depends(get_db)):
+    """OAuth2 password-flow form login (`username` is the email).
+
+    Exists so that the Authorize button in the /docs page works;
+    programmatic clients should prefer the JSON `/auth/login`.
+    """
+    return _authenticate(db, form.username, form.password)
 
 
 @router.post("/set-password")
