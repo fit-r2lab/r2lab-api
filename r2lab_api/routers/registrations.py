@@ -282,7 +282,7 @@ where you can upload your ssh key and manage your reservations.
 
 
 To start with R2Lab, we strongly advise you to take a look at our tutorials on
-https://r2lab.inria.fr/tutorial.md
+https://r2lab.inria.fr/docs/user
 
 
 Just a few words on the R2lab reservation policy
