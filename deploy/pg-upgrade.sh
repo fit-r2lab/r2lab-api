@@ -7,13 +7,15 @@
 # the simple dump/restore approach rather than pg_upgrade.
 #
 # Run BEFORE the Fedora upgrade:
-#   deploy/pg-upgrade.sh dump
+#   /root/r2lab-api/deploy/pg-upgrade.sh dump
 #
 # Run AFTER the Fedora upgrade:
-#   deploy/pg-upgrade.sh restore
+#   /root/r2lab-api/deploy/pg-upgrade.sh restore
 #
 
 set -euo pipefail
+
+cd "$(dirname "$0")/.."
 
 DUMP_DIR=/root
 DUMP_FILE="${DUMP_DIR}/r2lab-pre-upgrade.pgdump"
@@ -22,10 +24,11 @@ DB_NAME=r2lab
 case "${1:-}" in
   dump)
     echo "=== Dumping ${DB_NAME} before upgrade ==="
+    # postgres cannot write in /root: let the calling shell (root)
+    # open the output file, rather than using pg_dump --file
     sudo -u postgres pg_dump \
       --format=custom \
-      --file="${DUMP_FILE}" \
-      "${DB_NAME}"
+      "${DB_NAME}" > "${DUMP_FILE}"
     echo "Dump saved to ${DUMP_FILE}"
     echo
     echo "You can now proceed with the Fedora upgrade."
@@ -40,6 +43,9 @@ case "${1:-}" in
     echo "=== Initializing new PostgreSQL data directory ==="
     sudo postgresql-setup --initdb 2>/dev/null || true
     sudo systemctl start postgresql
+
+    echo "=== Stopping r2lab-api ==="
+    sudo systemctl stop r2lab-api
 
     echo "=== Restoring from ${DUMP_FILE} ==="
     deploy/restore-db.sh "${DUMP_FILE}"

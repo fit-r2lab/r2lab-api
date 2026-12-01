@@ -3,7 +3,7 @@
 # Restore the r2lab database from a pgdump file.
 #
 # Usage:
-#   deploy/restore-db.sh path/to/r2lab.pgdump
+#   /root/r2lab-api/deploy/restore-db.sh /path/to/r2lab.pgdump
 
 set -euo pipefail
 
@@ -15,16 +15,32 @@ fi
 
 DUMP=${1:?Usage: $0 <pgdump-file>}
 DB_NAME=r2lab
+# resolve now, as we change directory further down
+DUMP=$(realpath "${DUMP}" 2>/dev/null || echo "${DUMP}")
+
+# check this before we drop anything
+if [[ ! -r "${DUMP}" ]]; then
+  echo "ERROR: cannot read ${DUMP}"
+  exit 1
+fi
+
+# a fresh initdb has no root role, and a database dump does not carry roles
+echo "=== Ensuring the root role exists ==="
+if [[ -z $(sudo -u postgres psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='root'") ]]; then
+  sudo -u postgres createuser --superuser root
+fi
 
 echo "=== Dropping and recreating database ==="
 sudo -u postgres dropdb --if-exists "${DB_NAME}"
-sudo -u postgres createdb "${DB_NAME}"
+sudo -u postgres createdb --owner=root "${DB_NAME}"
 
 echo "=== Restoring from ${DUMP} ==="
+# postgres cannot read in /root: let the calling shell (root)
+# open the dump file, and feed it to pg_restore on stdin
 sudo -u postgres pg_restore \
-  --no-owner --no-privileges \
+  --no-owner --no-privileges --role=root \
   --dbname="${DB_NAME}" \
-  "${DUMP}" || true
+  < "${DUMP}"
 
 echo "=== Configuring pg_hba.conf ==="
 PG_DATA=$(sudo -u postgres psql -tc "SHOW data_directory" | xargs)
@@ -37,7 +53,8 @@ HBA
 systemctl reload postgresql
 
 echo "=== Stamping alembic to head ==="
-cd /root/r2lab-api
-sudo -u postgres .venv/bin/alembic stamp head
+# alembic reads alembic.ini and .env from the current directory
+cd "$(dirname "$0")/.."
+.venv/bin/alembic stamp head
 
 echo "=== Done ==="
