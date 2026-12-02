@@ -1,3 +1,4 @@
+from pydantic import field_validator
 from pydantic_settings import BaseSettings
 
 
@@ -17,6 +18,16 @@ class Settings(BaseSettings):
     node_max: int = 37
 
     model_config = {"env_prefix": "R2LAB_", "env_file": ".env"}
+
+    @field_validator("database_url")
+    @classmethod
+    def _explicit_psycopg2(cls, url: str) -> str:
+        # since SQLAlchemy 2.1, a bare postgresql:// means psycopg (v3);
+        # we depend on psycopg2, so make the driver explicit
+        # (this way an existing .env keeps working)
+        if url.startswith("postgresql://"):
+            return "postgresql+psycopg2://" + url[len("postgresql://"):]
+        return url
 
 
 settings = Settings()
