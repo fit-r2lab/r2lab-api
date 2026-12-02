@@ -42,6 +42,12 @@ sudo -u postgres pg_restore \
   --dbname="${DB_NAME}" \
   < "${DUMP}"
 
+echo "=== Rebuilding indexes and refreshing collation version ==="
+# harmless right after a restore, and silences the 'collation version
+# mismatch' warning after an OS upgrade; both commands are idempotent
+sudo -u postgres psql -d "${DB_NAME}" -c "REINDEX DATABASE ${DB_NAME};"
+sudo -u postgres psql -d "${DB_NAME}" -c "ALTER DATABASE ${DB_NAME} REFRESH COLLATION VERSION;"
+
 echo "=== Configuring pg_hba.conf ==="
 PG_DATA=$(sudo -u postgres psql -tc "SHOW data_directory" | xargs)
 cat > "${PG_DATA}/pg_hba.conf" <<'HBA'
