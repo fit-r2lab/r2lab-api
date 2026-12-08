@@ -6,9 +6,10 @@ Requires=postgresql.service
 [Service]
 Type=simple
 WorkingDirectory=/root/r2lab-api
-ExecStartPre=/root/r2lab-api/.venv/bin/alembic upgrade head
+# uv run syncs the venv if needed, e.g. after a system upgrade
+ExecStartPre=/root/.local/bin/uv run --frozen alembic upgrade head
 # we bind localhost only so that caddy can reverse-proxy, it needs 80 to answer ACME challenges
-ExecStart=/root/r2lab-api/.venv/bin/uvicorn r2lab_api.app:app --port 9999
+ExecStart=/root/.local/bin/uv run --frozen uvicorn r2lab_api.app:app --port 9999
 Restart=on-failure
 RestartSec=5
 

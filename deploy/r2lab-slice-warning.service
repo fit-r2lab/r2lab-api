@@ -6,7 +6,7 @@ Requires=postgresql.service
 [Service]
 Type=oneshot
 WorkingDirectory=/root/r2lab-api
-ExecStart=/root/r2lab-api/.venv/bin/python /root/r2lab-api/scripts/warn-expiring-slices.py
+ExecStart=/root/.local/bin/uv run --frozen python scripts/warn-expiring-slices.py
 
 # Environment — same SMTP / DB settings as the API
 EnvironmentFile=/root/r2lab-api/.env
